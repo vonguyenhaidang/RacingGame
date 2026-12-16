@@ -113,6 +113,10 @@ details{background:#2f343d;border-radius:8px;padding:10px 12px;margin-top:14px}
 #arena canvas{width:100%;height:100%;display:block}
 #tags span{position:absolute;transform:translate(-50%,-100%);background:#17191dd0;color:#fff;border-radius:6px;padding:1px 8px;white-space:nowrap}
 #count{position:absolute;top:8px;left:0;right:0;text-align:center;font:36px 'Lilita One',sans-serif;color:#fff;text-shadow:0 3px 6px #000}
+#arena.full{position:fixed;inset:0;z-index:300;aspect-ratio:auto;border-radius:0;background:#000}
+#arena.full #count{top:calc(10px + env(safe-area-inset-top,0px))}
+#fsx{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));right:8px;z-index:3}
+#fsres{position:absolute;left:50%;bottom:5%;transform:translateX(-50%);z-index:3;background:#17191dd9;color:#fff;border-radius:10px;padding:10px 14px 10px 36px;margin:0;max-height:45%;overflow:auto;font-size:clamp(13px,2.6vw,18px)}
 #raceCode{font-size:22px;letter-spacing:2px;color:#ffc400;user-select:all}
 </style>
 </head>
@@ -140,7 +144,7 @@ details{background:#2f343d;border-radius:8px;padding:10px 12px;margin-top:14px}
 <div id="console" hidden><div class="row"><input id="sname" placeholder="Student name" aria-label="Student name"><input id="scode" placeholder="Race code" aria-label="Race code"><button id="add">Add car</button></div>
 <div class="row" id="racers"></div>
 <div class="row"><button id="start">Start race</button><button id="clear">Remove all cars</button></div>
-<div id="arena"><div id="tags"></div><div id="count" role="status"></div></div><ol id="result"></ol></div></section>
+<div id="arena"><div id="tags"></div><div id="count" role="status"></div><button id="fsx" hidden aria-label="Exit full screen">✕ Exit</button><ol id="fsres" hidden></ol></div><ol id="result"></ol></div></section>
 </main>
 <div id="open"><div><div id="box"></div><div id="card" hidden></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -730,11 +734,23 @@ $('add').onclick=()=>{
 $('scode').onkeydown=e=>{if(e.key==='Enter')$('add').click()};
 $('clear').onclick=()=>{if(racing)return;racers=[];keepRacers();list()};
 let t0=0,last=0,camD=0;
+// full screen: real fullscreen where the browser allows it, otherwise the arena covers the whole page
+const fsOn=()=>$('arena').classList.contains('full');
+function enterFull(){
+  $('arena').classList.add('full');$('fsx').hidden=false;$('fsres').hidden=true;document.body.style.overflow='hidden';
+  try{const r=$('arena').requestFullscreen?.();r&&r.catch&&r.catch(()=>{})}catch(e){}
+}
+function exitFull(){
+  $('arena').classList.remove('full');$('fsx').hidden=true;$('fsres').hidden=true;document.body.style.overflow='';
+  try{if(document.fullscreenElement){const r=document.exitFullscreen();r&&r.catch&&r.catch(()=>{})}}catch(e){}
+}
+$('fsx').onclick=exitFull;
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&fsOn())exitFull()});
 $('start').onclick=()=>{
   if(racing||!racers.length)return;
   setup();$('result').textContent='';racing=true;t0=performance.now()+3000;
   racers.forEach(c=>{c.luck=Math.random()*6;c.flipAt=Math.random()<.55?END*(.15+Math.random()*.7):0});
-  $('arena').scrollIntoView({behavior:'smooth'});
+  enterFull();
 };
 function frame(now){
   requestAnimationFrame(frame);
@@ -762,6 +778,7 @@ function frame(now){
     if(racers.every(c=>c.time)){
       racing=false;
       order.forEach(c=>$('result').appendChild(document.createElement('li')).textContent=c.name+', '+c.time.toFixed(2)+' s');
+      $('fsres').innerHTML=$('result').innerHTML;$('fsres').hidden=!fsOn();
     }
   }
   // chase camera behind the leader
